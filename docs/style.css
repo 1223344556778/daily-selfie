@@ -48,20 +48,19 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .stack > * + * { margin-top: 10px; }
 
 /* Kamera */
-.cam { position: relative; height: 100%; background: #000; display: flex; flex-direction: column; }
-.cam-frame { position: relative; flex: 1; overflow: hidden; }
+.cam { position: relative; height: 100%; background: #000; display: flex; flex-direction: column; padding-top: var(--safe-t); }
+/* genau 3:4 wie das gespeicherte Foto: was man sieht, wird gespeichert */
+.cam-frame { position: relative; flex: none; width: 100%; max-width: calc((100dvh - 200px - var(--safe-t) - var(--safe-b)) * .75); aspect-ratio: 3/4; margin: auto; overflow: hidden; }
 .cam-frame video, .cam-frame img.ghost, .cam-frame canvas.shot, .cam-frame img.shot {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
 }
 .cam-frame video { transform: scaleX(-1); }
 .cam-frame img.ghost { opacity: .35; pointer-events: none; }
-.cam-frame .guide { position: absolute; left: 50%; top: 42%; width: 28%; height: 0; transform: translate(-50%, -50%); pointer-events: none; }
-.cam-frame .guide i { position: absolute; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,210,77,.75); }
-.cam-frame .guide i:first-child { left: -4px; } .cam-frame .guide i:last-child { right: -4px; }
-.cam-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--safe-t) + 10px) 16px 10px; display: flex; justify-content: space-between; align-items: center; z-index: 3;
+.cam-frame .eye { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,210,77,.85); transform: translate(-50%, -50%); pointer-events: none; }
+.cam-top { position: absolute; left: 0; right: 0; top: 0; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; z-index: 3;
   background: linear-gradient(rgba(0,0,0,.55), transparent); }
-.cam-top .pill, .side .pill { background: rgba(0,0,0,.45); padding: 7px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; }
-.cam-bottom { padding: 18px 22px calc(var(--safe-b) + 18px); display: flex; align-items: center; justify-content: space-between; gap: 18px; background: #000; }
+.cam-top .pill, .side .pill { background: rgba(0,0,0,.45); padding: 7px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.cam-bottom { padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 18px; background: #000; }
 .shutter { width: 76px; height: 76px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 4px #000, 0 0 0 7px var(--fg); flex: none; }
 .shutter:active { transform: scale(.94); }
 .side { width: 96px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
@@ -73,7 +72,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 /* Heute erledigt */
 .done-card { margin-top: 14px; position: relative; border-radius: 22px; overflow: hidden; aspect-ratio: 3/4; background: var(--bg2); }
 .done-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.done-card .tag { position: absolute; left: 14px; bottom: 14px; background: rgba(0,0,0,.55); padding: 6px 11px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.done-card .tag { position: absolute; left: 14px; bottom: 14px; background: rgba(0,0,0,.55); padding: 6px 11px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .stats { display: flex; gap: 10px; margin: 16px 0; }
 .stat { flex: 1; background: var(--bg2); border-radius: 18px; padding: 14px; }
 .stat b { display: block; font-size: 28px; letter-spacing: -.02em; }

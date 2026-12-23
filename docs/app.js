@@ -217,7 +217,7 @@ async function renderCamera(redo = false) {
       <div class="cam-frame">
         <video playsinline autoplay muted></video>
         <img class="ghost" alt="" ${ghostOn && prev ? '' : 'hidden'}>
-        <div class="guide"><i></i><i></i></div>
+        ${prev?.eyes ? [prev.eyes.l, prev.eyes.r].map(([x, y]) => `<i class="eye" style="left:${x * 100}%;top:${y * 100}%"></i>`).join('') : ''}
         <div class="cam-top">
           ${redo ? '<button class="pill" id="back">Abbrechen</button>' : `<span class="pill">Tag ${dayNumber(today)}</span>`}
           <span class="pill">${fmtShort(today)}</span>
