@@ -183,7 +183,30 @@ function renderCountdown() {
   $('#try').onclick = () => renderCamera(true);
 }
 
+const nativeCam = () => localStorage.getItem('native-cam') === '1';
+// iPhone-Kamera über Dateiauswahl: braucht keine Web-Kamerafreigabe, dafür ohne Vortagsbild
+function renderNative(redo, denied) {
+  state.mode = 'native';
+  view.classList.remove('full');
+  const today = localDay();
+  view.innerHTML = `
+    <p class="sub" style="margin:0">${fmtDay(today)}</p>
+    <h1>${notStarted() ? 'Kamera testen' : `Tag ${dayNumber(today)}`}</h1>
+    <p class="sub">${denied ? 'Kein Kamerazugriff. So geht es trotzdem:' : 'Ausgerichtet wird automatisch im Zeitraffer.'}</p>
+    <div class="stack">
+      <label class="btn acc">Kamera öffnen<input type="file" accept="image/*" capture="user" hidden id="file"></label>
+      ${redo ? '<button class="btn ghost" id="back">Abbrechen</button>' : ''}
+    </div>`;
+  if (redo) $('#back').onclick = () => setTab('today');
+  $('#file').onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try { const bmp = await decode(f); review(drawCover(bmp, bmp.width, bmp.height, true)); bmp.close?.(); }
+    catch (e) { toast('Foto konnte nicht gelesen werden'); }
+  };
+}
+
 async function renderCamera(redo = false) {
+  if (nativeCam()) { detector(); return renderNative(redo); }
   state.mode = 'camera';
   view.classList.add('full');
   const today = localDay();
@@ -221,22 +244,12 @@ async function renderCamera(redo = false) {
   detector(); // schon mal laden
 
   try {
-    state.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    const tr = state.stream?.getVideoTracks()[0];
+    if (!tr || tr.readyState !== 'live' || tr.muted) { stopCamera(); state.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }); }
     video.srcObject = state.stream;
     await video.play().catch(() => {});
   } catch (e) {
-    // Notlösung: iOS-Kamera über Dateiauswahl (landet ebenfalls nicht in der Galerie)
-    view.innerHTML = `<div style="padding:calc(var(--safe-t) + 20px) 18px">
-      <h1>Kamera</h1><p class="sub">Kein Kamerazugriff erlaubt. Du kannst die Kamera auch so öffnen:</p>
-      <label class="btn">Kamera öffnen<input type="file" accept="image/*" capture="user" hidden id="file"></label>
-      <p class="note" style="margin-top:14px">Oder in den iPhone-Einstellungen der App den Kamerazugriff erlauben.</p></div>`;
-    view.classList.remove('full');
-    $('#file').onchange = async (ev) => {
-      const f = ev.target.files[0]; if (!f) return;
-      const bmp = await decode(f);
-      const c = drawCover(bmp, bmp.width, bmp.height, false);
-      review(c);
-    };
+    renderNative(redo, true);
     return;
   }
 
@@ -249,7 +262,6 @@ async function renderCamera(redo = false) {
     }
     const fl = $('.flash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60);
     const c = drawCover(video, video.videoWidth, video.videoHeight, true);
-    stopCamera();
     review(c);
   };
 }
@@ -572,6 +584,9 @@ async function renderSettings() {
       <button class="btn ${subscribed ? 'ghost' : 'acc'}" id="push">${subscribed ? 'Erinnerung neu verbinden' : 'Erinnerung aktivieren'}</button>
       <button class="btn ghost" id="test" ${subscribed ? '' : 'disabled'}>Testnachricht senden</button>
     </div>
+    <h2>Kamera</h2>
+    <div class="card"><div class="opt"><span class="l">iPhone-Kamera benutzen</span><button class="switch ${nativeCam() ? 'on' : ''}" id="sNative"></button></div></div>
+    <p class="note" style="margin:10px 2px">Damit fragt iOS nicht mehr nach dem Kamerazugriff. Dafür siehst du das Foto von gestern beim Aufnehmen nicht.</p>
     <h2>Speicher</h2>
     <div class="card">
       <div class="opt"><span class="l">Fotos</span><span class="r">${photos().length}</span></div>
@@ -582,6 +597,7 @@ async function renderSettings() {
     <div class="stack" style="margin-top:14px">
       <button class="btn ghost" id="realign">Gesichter neu erkennen</button>
     </div>`;
+  $('#sNative').onclick = (e) => { const on = !nativeCam(); localStorage.setItem('native-cam', on ? '1' : '0'); e.target.classList.toggle('on', on); };
   const saveHours = async () => {
     const body = { start_hour: +$('#sh').value, end_hour: +$('#eh').value, interval_min: +$('#iv').value };
     if (body.end_hour <= body.start_hour) { toast('"Bis" muss nach "Ab" liegen'); return; }
