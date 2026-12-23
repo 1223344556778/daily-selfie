@@ -1,6 +1,6 @@
 // Daily Service Worker: App-Dateien offline, Push-Erinnerung mit rotem Punkt am App-Symbol.
-const VERSION = 'daily-v4';
-const SHELL = ['./', 'index.html', 'style.css?v=4', 'app.js?v=4', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-96.png'];
+const VERSION = 'daily-v5';
+const SHELL = ['./', 'index.html', 'style.css?v=5', 'app.js?v=5', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-96.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

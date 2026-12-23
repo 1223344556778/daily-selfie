@@ -1,7 +1,7 @@
 // Daily: jeden Tag ein Selfie, Zeitraffer jederzeit.
 // Fotos liegen privat bei Supabase (nie in der Galerie). Datum wird nur beim Abspielen/Export eingeblendet.
 const API = 'https://gietstpltcwwtfupmhko.supabase.co/functions/v1/selfie';
-const W = 1080, H = 1440;          // gespeichertes Foto (3:4)
+const W = 1440, H = 1920;          // gespeichertes Foto (3:4), Höchstgrösse
 const TW = 240, TH = 320;          // Vorschaubild
 const EYE_Y = 0.42, EYE_D = 0.24;  // Ziel-Augenlinie im Zeitraffer (Anteil von Höhe/Breite)
 
@@ -266,13 +266,16 @@ async function renderCamera(redo = false) {
   };
 }
 
-// Quelle auf 1080x1440 zuschneiden (wie object-fit: cover), Frontkamera gespiegelt wie die Vorschau
+// Quelle auf 3:4 zuschneiden (wie object-fit: cover), Frontkamera gespiegelt wie die Vorschau
 function drawCover(src, sw, sh, mirror) {
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const ctx = c.getContext('2d');
-  const s = Math.max(W / sw, H / sh), dw = sw * s, dh = sh * s;
-  if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  // nie hochskalieren: liefert die Kamera weniger, wird das Foto entsprechend kleiner
+  const k = Math.min(1, 1 / Math.max(W / sw, H / sh));
+  const cw = Math.round(W * k), ch = Math.round(H * k);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  const s = Math.max(cw / sw, ch / sh), dw = sw * s, dh = sh * s;
+  if (mirror) { ctx.translate(cw, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(src, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
   return c;
 }
 
@@ -291,16 +294,16 @@ function review(canvas) {
   $('img.shot').src = canvas.toDataURL('image/jpeg', 0.85);
   $('#retry').onclick = () => renderCamera(notStarted() || !!byDay()[today]);
   $('#save').onclick = async () => {
-    if (notStarted()) { toast('Kamera geht. Testfoto wurde nicht gespeichert'); return setTab('today'); }
+    if (notStarted()) { toast(`Kamera geht (${canvas.width} x ${canvas.height}). Testfoto wurde nicht gespeichert`, 5000); return setTab('today'); }
     const b = $('#save'); b.disabled = true; b.textContent = 'Speichere …';
     try {
       const eyes = await findEyes(canvas);
-      const full = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.88));
+      const full = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.92));
       const tc = document.createElement('canvas'); tc.width = TW; tc.height = TH;
       tc.getContext('2d').drawImage(canvas, 0, 0, TW, TH);
       const thumb = await new Promise((r) => tc.toBlob(r, 'image/jpeg', 0.72));
       const fd = new FormData();
-      fd.append('day', today); fd.append('width', W); fd.append('height', H);
+      fd.append('day', today); fd.append('width', canvas.width); fd.append('height', canvas.height);
       if (eyes) fd.append('eyes', JSON.stringify(eyes));
       fd.append('full', full, `${today}.jpg`); fd.append('thumb', thumb, `${today}-t.jpg`);
       await api('/upload', { method: 'POST', body: fd });
@@ -409,7 +412,7 @@ function frameSource(frames) {
   async function get(i) {
     if (!bmps.has(i)) bmps.set(i, blob(i).then((b) => (b ? decode(b) : null)).catch(() => null));
     const v = await bmps.get(i);
-    for (const [k, pv] of bmps) if (Math.abs(k - i) > 12) { bmps.delete(k); pv.then((b) => b?.close?.()); }
+    for (const [k, pv] of bmps) if (k < i - 1 || k > i + 5) { bmps.delete(k); pv.then((b) => b?.close?.()); }
     for (let j = 1; j <= 4; j++) if (frames[i + j] && !bmps.has(i + j)) bmps.set(i + j, blob(i + j).then((b) => (b ? decode(b) : null)).catch(() => null));
     return v;
   }
@@ -421,7 +424,7 @@ function renderLapse() {
   if (all.length < 2) { view.innerHTML = `<h1>Zeitraffer</h1><div class="empty">Ab zwei Fotos gibt es hier den Zeitraffer.<br>Bisher: ${all.length}</div>`; return; }
   view.innerHTML = `
     <h1>Zeitraffer</h1>
-    <div class="lapse-stage"><canvas width="720" height="960"></canvas><button class="play" id="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></button></div>
+    <div class="lapse-stage"><canvas width="1080" height="1440"></canvas><button class="play" id="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></button></div>
     <input type="range" id="scrub" min="0" value="0" step="1">
     <div class="seg" id="range">
       <button data-v="30">30 Tage</button><button data-v="90">90 Tage</button><button data-v="all">Alles</button>
@@ -486,7 +489,7 @@ function renderLapse() {
 async function exportVideo(frames, progress) {
   const fps = opts.fps, hold = Math.round(fps * 1.2); // letztes Bild kurz stehen lassen
   const total = frames.length + hold;
-  let cw = 1080, ch = 1440;
+  let cw, ch;
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
   const src = frameSource(frames);
@@ -495,16 +498,19 @@ async function exportVideo(frames, progress) {
   for (let i = 0; i < frames.length; i++) { await src.blob(i); if (i % 5 === 0) progress(0.35 * i / frames.length, `Lade Fotos … ${i + 1}/${frames.length}`); }
 
   if (self.VideoEncoder) {
-    let codec = 'avc1.640028';
-    let sup = await VideoEncoder.isConfigSupported({ codec, width: cw, height: ch, bitrate: 8e6, framerate: fps }).catch(() => ({}));
-    if (!sup.supported) { cw = 720; ch = 960; codec = 'avc1.42001f'; sup = await VideoEncoder.isConfigSupported({ codec, width: cw, height: ch, bitrate: 5e6, framerate: fps }).catch(() => ({})); }
+    let codec, bitrate, sup = {};
+    for (const [w, hh, co, br] of [[1440, 1920, 'avc1.640032', 14e6], [1080, 1440, 'avc1.640028', 8e6], [720, 960, 'avc1.42001f', 5e6]]) {
+      cw = w; ch = hh; codec = co; bitrate = br;
+      sup = await VideoEncoder.isConfigSupported({ codec, width: cw, height: ch, bitrate, framerate: fps }).catch(() => ({}));
+      if (sup.supported) break;
+    }
     if (sup.supported) {
       c.width = cw; c.height = ch;
       const { Muxer, ArrayBufferTarget } = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/+esm');
       const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: cw, height: ch }, fastStart: 'in-memory' });
       let err = null;
       const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => (err = e) });
-      enc.configure({ codec, width: cw, height: ch, bitrate: cw > 720 ? 8e6 : 5e6, framerate: fps });
+      enc.configure({ codec, width: cw, height: ch, bitrate, framerate: fps });
       for (let i = 0; i < total; i++) {
         if (err) throw err;
         const fi = Math.min(i, frames.length - 1);
