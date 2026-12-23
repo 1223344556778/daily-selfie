@@ -44,7 +44,8 @@ const fmtDay = (s) => { const d = parseDay(s); return `${d.getDate()}. ${MONTHS[
 const fmtShort = (s) => { const d = parseDay(s); return `${d.getDate()}. ${MON_S[d.getMonth()]} ${d.getFullYear()}`; };
 const photos = () => state.data?.photos || [];
 const byDay = () => Object.fromEntries(photos().map((p) => [p.day, p]));
-const startDay = () => photos()[0]?.day || localDay();
+const startDay = () => state.data?.settings.start_day || photos()[0]?.day || localDay(); // fester Starttag vom Server
+const notStarted = () => localDay() < startDay();
 const dayNumber = (day) => dayDiff(startDay(), day) + 1;
 function streak() {
   const set = new Set(photos().map((p) => p.day));
@@ -153,6 +154,7 @@ function renderInstall() {
 
 // ── Heute ────────────────────────────────────────────────────────────────────
 async function renderToday() {
+  if (notStarted()) return renderCountdown();
   const today = localDay();
   const p = byDay()[today];
   if (!p) return renderCamera();
@@ -170,6 +172,17 @@ async function renderToday() {
   $('#redo').onclick = () => renderCamera(true);
 }
 
+// Vor dem Starttag: Countdown, Kamera nur zum Ausprobieren (nichts wird gespeichert)
+function renderCountdown() {
+  const n = dayDiff(localDay(), startDay());
+  view.innerHTML = `
+    <p class="sub" style="margin:0">Start am ${fmtDay(startDay())}</p>
+    <h1>Noch ${n} ${n === 1 ? 'Tag' : 'Tage'}</h1>
+    <p class="sub">Bis dahin kommen keine Erinnerungen.</p>
+    <button class="btn ghost" id="try">Kamera testen</button>`;
+  $('#try').onclick = () => renderCamera(true);
+}
+
 async function renderCamera(redo = false) {
   state.mode = 'camera';
   view.classList.add('full');
@@ -183,7 +196,7 @@ async function renderCamera(redo = false) {
         <img class="ghost" alt="" ${ghostOn && prev ? '' : 'hidden'}>
         <div class="guide"><i></i><i></i></div>
         <div class="cam-top">
-          ${redo ? '<button class="pill" id="back">Abbrechen</button>' : `<span class="pill">Tag ${photos().length ? dayNumber(today) : 1}</span>`}
+          ${redo ? '<button class="pill" id="back">Abbrechen</button>' : `<span class="pill">Tag ${dayNumber(today)}</span>`}
           <span class="pill">${fmtShort(today)}</span>
         </div>
         <div class="flash"></div>
@@ -260,12 +273,13 @@ function review(canvas) {
       <div class="cam-frame"><img class="shot" alt=""><div class="cam-top"><span class="pill">Passt das?</span><span class="pill">${fmtShort(today)}</span></div></div>
       <div class="cam-bottom" style="gap:10px">
         <button class="btn ghost" id="retry">Nochmal</button>
-        <button class="btn acc" id="save">Speichern</button>
+        <button class="btn acc" id="save">${notStarted() ? 'Fertig' : 'Speichern'}</button>
       </div>
     </div>`;
   $('img.shot').src = canvas.toDataURL('image/jpeg', 0.85);
-  $('#retry').onclick = () => renderCamera(!!byDay()[today]);
+  $('#retry').onclick = () => renderCamera(notStarted() || !!byDay()[today]);
   $('#save').onclick = async () => {
+    if (notStarted()) { toast('Kamera geht. Testfoto wurde nicht gespeichert'); return setTab('today'); }
     const b = $('#save'); b.disabled = true; b.textContent = 'Speichere …';
     try {
       const eyes = await findEyes(canvas);
@@ -300,7 +314,7 @@ async function clearReminders() {
 // ── Fotos ────────────────────────────────────────────────────────────────────
 function renderPhotos() {
   const ps = photos();
-  if (!ps.length) { view.innerHTML = '<h1>Fotos</h1><div class="empty">Noch keine Fotos. Das erste kommt heute.</div>'; return; }
+  if (!ps.length) { view.innerHTML = '<h1>Fotos</h1><div class="empty">Noch keine Fotos.</div>'; return; }
   const map = byDay(), today = localDay();
   const days = []; for (let d = today; d >= ps[0].day; d = addDays(d, -1)) days.push(d);
   let html = `<h1>Fotos</h1><p class="sub">${ps.length} Fotos seit ${fmtDay(ps[0].day)}</p>`, cur = '';
@@ -616,7 +630,7 @@ async function boot() {
   start();
   // Erinnerung still erneuern, falls das Abo verloren ging
   if (localStorage.getItem('push') === '1' && Notification?.permission === 'granted') enablePush().catch(() => {});
-  if (byDay()[localDay()]) clearReminders();
+  if (notStarted() || byDay()[localDay()]) clearReminders();
 }
 
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));

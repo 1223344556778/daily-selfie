@@ -135,6 +135,7 @@ Deno.serve(async (req) => {
     if (path === "/remind") {
       if (req.headers.get("x-cron-secret") !== s.cron_secret) return json({ error: "forbidden" }, 403);
       const { day, hour } = localParts(s.tz);
+      if (s.start_day && day < s.start_day) return json({ skipped: "startet erst", start_day: s.start_day });
       if (hour < s.start_hour || hour >= s.end_hour) return json({ skipped: "ausserhalb Zeitfenster", hour });
       const { data: done } = await sb.from("selfie_photos").select("day").eq("day", day).maybeSingle();
       if (done) return json({ skipped: "Foto schon da", day });
@@ -192,7 +193,6 @@ Deno.serve(async (req) => {
         version: (prev?.version ?? 0) + 1,
       });
       if (error) throw error;
-      if (!s.start_day || day < s.start_day) await sb.from("selfie_settings").update({ start_day: day }).eq("id", 1);
       return json({ ok: true });
     }
 
@@ -200,8 +200,6 @@ Deno.serve(async (req) => {
       const day = url.searchParams.get("day") ?? "";
       await sb.storage.from(BUCKET).remove([`full/${day}.jpg`, `thumb/${day}.jpg`]);
       await sb.from("selfie_photos").delete().eq("day", day);
-      const { data: first } = await sb.from("selfie_photos").select("day").order("day").limit(1).maybeSingle();
-      await sb.from("selfie_settings").update({ start_day: first?.day ?? null }).eq("id", 1);
       return json({ ok: true });
     }
 
